@@ -71,6 +71,27 @@ def parse(t, b, small, cc):
     return [(p, sum(j[2] for j in p)) for p in parts]
 
 
+def _split_long_token(token, width):
+    # Wide citation groups depend on the chosen Latin face. Break at commas
+    # before resorting to glyph wrapping, so [12, 345] never becomes 3\n45.
+    text = "".join(g[0] for g in token)
+    if re.search(r"\[[0-9 ,–\-]+\]", text):
+        start = 0
+        for sep in re.finditer(r", *", text):
+            end = sep.end()
+            chunk = token[start:end]
+            if sum(g[2] for g in chunk) <= width:
+                yield chunk
+            else:
+                yield from ([g] for g in chunk)
+            start = end
+        token = token[start:]
+        if token and sum(g[2] for g in token) <= width:
+            yield token
+            return
+    yield from ([g] for g in token)
+
+
 def lines(ps, m, indent):
     rows = []
     for k, para in enumerate(ps):
@@ -92,13 +113,15 @@ def lines(ps, m, indent):
             if not r and token[0][0] == " " and rows:
                 continue
             if sz > m - off + 0.001:
-                for gl in token:
-                    if r and w + gl[2] > m + 0.0001:
-                        emit(False)
-                        r = []
+                for chunk in _split_long_token(token, m):
+                    advance = sum(gl[2] for gl in chunk)
+                    if w + advance > m + 0.0001:
+                        if r:
+                            emit(False)
+                            r = []
                         w = off = 0
-                    r.append(gl)
-                    w += gl[2]
+                    r.extend(chunk)
+                    w += advance
             else:
                 r.extend(token)
                 w += sz

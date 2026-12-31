@@ -1,4 +1,5 @@
 """Exercise the public CLI in an isolated directory, without a real paper or network."""
+
 import json
 import os
 from pathlib import Path
@@ -81,16 +82,24 @@ class LayoutTest(unittest.TestCase):
         make_paper(self.source)
         self.original = self.source.read_bytes()
         self.addCleanup(lambda: self.assertEqual(self.source.read_bytes(), self.original))
-        for name, data in [("layout.py", LAYOUT), ("draft.txt", DRAFT),
-                           ("protect.json", json.dumps(ZONES))]:
+        for name, data in [
+            ("layout.py", LAYOUT),
+            ("draft.txt", DRAFT),
+            ("protect.json", json.dumps(ZONES)),
+        ]:
             (self.root / name).write_text(data, encoding="utf-8")
 
     def cli(self, *args, expected=0):
         env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1")
         env.setdefault("PAPER_ZH_VENV", sys.prefix)
         result = subprocess.run(
-            [sys.executable, SCRIPTS / "run.py", *args], cwd=self.root, env=env,
-            capture_output=True, encoding="utf-8", errors="replace", timeout=120,
+            [sys.executable, SCRIPTS / "run.py", *args],
+            cwd=self.root,
+            env=env,
+            capture_output=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=120,
         )
         self.assertEqual(result.returncode, expected, f"{args}\n{result.stdout}\n{result.stderr}")
 
@@ -98,8 +107,23 @@ class LayoutTest(unittest.TestCase):
         return json.loads((self.root / name).read_text(encoding="utf-8"))
 
     def test_inspect(self):
-        self.cli("inspect", SOURCE, "--pages", "1-2", "--draft", "draft.txt", "--quiet",
-                 "--render", "预览 图", "--dpi", "72", "--grid", "25", "--json", "info.json")
+        self.cli(
+            "inspect",
+            SOURCE,
+            "--pages",
+            "1-2",
+            "--draft",
+            "draft.txt",
+            "--quiet",
+            "--render",
+            "预览 图",
+            "--dpi",
+            "72",
+            "--grid",
+            "25",
+            "--json",
+            "info.json",
+        )
         info = self.read_json("info.json")
         self.assertEqual(info["page_count"], 3)
         first, second = info["pages"]
@@ -120,10 +144,12 @@ class LayoutTest(unittest.TestCase):
         self.assertFalse(any("overflow" in s["flags"] for s in stats))
         with fitz.open(self.source) as original, fitz.open(self.root / "translated.pdf") as doc:
             self.assertEqual(doc.get_toc(), [[1, "视频采样", 1]])
-            for page, term, box in [(0, "准确率", (16, 48, 193, 80)),
-                                    (0, "推导", (210, 48, 384, 80)),
-                                    (0, "得分", (290, 102, 373, 128)),
-                                    (1, "旋转", (16, 20, 280, 55))]:
+            for page, term, box in [
+                (0, "准确率", (16, 48, 193, 80)),
+                (0, "推导", (210, 48, 384, 80)),
+                (0, "得分", (290, 102, 373, 128)),
+                (1, "旋转", (16, 20, 280, 55)),
+            ]:
                 hits = doc[page].search_for(term)
                 self.assertEqual(len(hits), 1, term)
                 # The font's ascent/descent can extend past the ink on some systems.
@@ -146,15 +172,25 @@ class LayoutTest(unittest.TestCase):
             doc.delete_page(2)
             doc.save(self.root / "broken.pdf")
 
-        self.cli("verify", SOURCE, "translated.pdf", "--protect", "protect.json", "--json", "ok.json")
+        self.cli(
+            "verify", SOURCE, "translated.pdf", "--protect", "protect.json", "--json", "ok.json"
+        )
         ok = self.read_json("ok.json")
         self.assertEqual(ok["status"], "passed", ok)
         self.assertEqual(ok["pages"][0]["images"], [1, 1])
         self.assertTrue(ok["pages"][2]["reference_page"])
         self.assertEqual([z["match"] for z in ok["protected"]], [True] * len(ZONES))
 
-        self.cli("verify", SOURCE, "broken.pdf", "--protect", "protect.json",
-                 "--json", "bad.json", expected=1)
+        self.cli(
+            "verify",
+            SOURCE,
+            "broken.pdf",
+            "--protect",
+            "protect.json",
+            "--json",
+            "bad.json",
+            expected=1,
+        )
         bad = self.read_json("bad.json")
         self.assertEqual({"protected_pixels", "page_count"}, {e["code"] for e in bad["errors"]})
         self.assertEqual({"numeric_citations", "decimals"}, {w["code"] for w in bad["warnings"]})

@@ -1,4 +1,5 @@
 """Run paper-layout-zh tools in a reusable, isolated Python 3.10+ environment."""
+
 import argparse
 import importlib.util
 import json
@@ -57,7 +58,9 @@ def prepare(home, env):
         elif shutil.which("uv"):
             cmd = ["uv", "venv", "--python", sys.executable, home]
         else:
-            raise RuntimeError(f"Python has no venv module. Use Python with venv or install uv. {hint}")
+            raise RuntimeError(
+                f"Python has no venv module. Use Python with venv or install uv. {hint}"
+            )
         subprocess.run(cmd, env=env, check=True)
         marker.touch()
 
@@ -77,13 +80,24 @@ def prepare(home, env):
     missing = [f"{k}=={v}" for k, v in pins.items() if packages.get(k) != v]
     if missing:
         if not marker.is_file() and packages.keys() - {"pip", "setuptools", "wheel"}:
-            raise RuntimeError(f"Leaving existing venv {home} unchanged. Missing: {', '.join(missing)}. {hint}")
+            raise RuntimeError(
+                f"Leaving existing venv {home} unchanged. Missing: {', '.join(missing)}. {hint}"
+            )
         marker.touch(exist_ok=True)
         print(f"Installing {', '.join(missing)} in {home}", file=sys.stderr, flush=True)
-        if "pip" in packages or subprocess.run(
-                cmd + ["-m", "ensurepip"], env=env, capture_output=True).returncode == 0:
-            install = cmd + ["-m", "pip", "--disable-pip-version-check", "--require-virtualenv",
-                             "install", "--no-user"]
+        if (
+            "pip" in packages
+            or subprocess.run(cmd + ["-m", "ensurepip"], env=env, capture_output=True).returncode
+            == 0
+        ):
+            install = cmd + [
+                "-m",
+                "pip",
+                "--disable-pip-version-check",
+                "--require-virtualenv",
+                "install",
+                "--no-user",
+            ]
         elif shutil.which("uv"):
             install = ["uv", "pip", "install", "--python", python]
         elif importlib.util.find_spec("pip"):
@@ -91,11 +105,15 @@ def prepare(home, env):
             # can manage a pip-less venv without installing in the host.
             install = [sys.executable, "-m", "pip", "--python", python, "install", "--no-user"]
         else:
-            raise RuntimeError(f"pip and ensurepip unavailable. Use Python with ensurepip or install uv. {hint}")
+            raise RuntimeError(
+                f"pip and ensurepip unavailable. Use Python with ensurepip or install uv. {hint}"
+            )
         subprocess.run(install + ["-q", "-r", REQUIREMENTS], env=env, check=True)
         packages = probe()[3]
         if any(packages.get(k) != v for k, v in pins.items()):
-            raise RuntimeError(f"Failed to install the pinned versions in {home}. Check pip settings.")
+            raise RuntimeError(
+                f"Failed to install the pinned versions in {home}. Check pip settings."
+            )
     return python, ".".join(map(str, version)), pins
 
 
@@ -105,7 +123,9 @@ def main():
             stream.reconfigure(encoding="utf-8")
     cli = argparse.ArgumentParser(description=__doc__)
     cli.add_argument("command", choices=[*TOOLS, "render"])
-    cli.add_argument("args", nargs=argparse.REMAINDER, help="Tool options, or layout.py [args] for render")
+    cli.add_argument(
+        "args", nargs=argparse.REMAINDER, help="Tool options, or layout.py [args] for render"
+    )
     opts = cli.parse_args()
     if sys.version_info < (3, 10):
         cli.error("Run with Python 3.10 or later.")
@@ -124,15 +144,23 @@ def main():
     try:
         python, version, pins = prepare(home, env)
         if opts.command == "doctor":
-            print(f"Python {version} ({python})\nDependencies: " +
-                  ", ".join(f"{k}=={v}" for k, v in pins.items()), flush=True)
+            print(
+                f"Python {version} ({python})\nDependencies: "
+                + ", ".join(f"{k}=={v}" for k, v in pins.items()),
+                flush=True,
+            )
         env["VIRTUAL_ENV"] = str(home)
         env["PATH"] = str(python.parent) + os.pathsep + env.get("PATH", "")
-        env["PYTHONPATH"] = str(SCRIPTS) + (os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else "")
+        env["PYTHONPATH"] = str(SCRIPTS) + (
+            os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
+        )
         launch = ["-c", RENDER] if opts.command == "render" else []
         return subprocess.call([python, "-B", "-X", "utf8", *launch, target, *opts.args], env=env)
     except subprocess.CalledProcessError as exc:
-        print(f"Environment setup failed for {home}. Check Python, venv and package access.", file=sys.stderr)
+        print(
+            f"Environment setup failed for {home}. Check Python, venv and package access.",
+            file=sys.stderr,
+        )
         return exc.returncode
     except (OSError, ValueError, RuntimeError) as exc:
         cli.error(str(exc))
