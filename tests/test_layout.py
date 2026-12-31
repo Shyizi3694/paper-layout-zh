@@ -177,6 +177,12 @@ class LayoutTest(unittest.TestCase):
         )
         ok = self.read_json("ok.json")
         self.assertEqual(ok["status"], "passed", ok)
+        self.assertTrue(ok["source_bound"])
+        # Different bytes can still have identical dimensions, images and page counts.
+        other = self.root / "other.pdf"
+        other.write_bytes(self.original + b"\n")
+        self.cli("verify", other, "translated.pdf", "--json", "wrong.json", expected=1)
+        self.assertIn("wrong_source", {e["code"] for e in self.read_json("wrong.json")["errors"]})
         self.assertEqual(ok["pages"][0]["images"], [1, 1])
         self.assertTrue(ok["pages"][2]["reference_page"])
         self.assertEqual([z["match"] for z in ok["protected"]], [True] * len(ZONES))

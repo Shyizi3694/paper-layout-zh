@@ -1,10 +1,19 @@
-# paper-layout-zh · 论文原版式中译
+# paper-layout-zh · 论文中译与中英对照
 
 [![Cross-platform PDF tests](https://github.com/Shyizi3694/paper-layout-zh/actions/workflows/platforms.yml/badge.svg?branch=main)](https://github.com/Shyizi3694/paper-layout-zh/actions/workflows/platforms.yml)
 
-A Codex skill for translating academic PDFs from English to Simplified Chinese on Windows, macOS and Linux. It keeps the original pages, columns, diagrams and equations, with automatic font selection and an offline font fallback.
+A Codex skill for reading English papers in Simplified Chinese on Windows, macOS and Linux. Choose a Chinese PDF in the original layout, side-by-side pages, or English followed by Chinese after each sentence or paragraph. Request multiple editions at once and save your preferences locally.
 
-把论文的英文替换成中文，在原来的区域内排版。原文是双栏，译文仍是双栏。适用于不同学科的整篇论文或指定页。Codex 负责翻译和选区，Python 工具负责定位、排版与校验。
+用一句话选择适合你的阅读方式。支持不同学科、整篇论文或指定页。Codex 负责翻译与语义核对，Python 工具负责定位、排版与检查。每种选定版式生成一份独立的 PDF，英文原件保留。
+
+| 阅读方式 | 效果 | 试着这样说 |
+| --- | --- | --- |
+| ① 中文原版式 | 在原位换成中文，保留原论文页数、分栏、公式和图表位置 | 帮我按原排版翻译成中文 |
+| ② 左右对照 | 左侧英文原页，右侧同页中文。默认双倍页宽，也可按 A4、Letter 或原纸张横向缩放 | 左右对照，适合 A4 打印 |
+| ③ 逐句对照 | 一句英文后紧跟对应的完整中文 | 我想逐句精读 |
+| ④ 逐段对照 | 一个英文自然段后紧跟整段中文 | 这篇给我逐段对照 |
+
+逐句和逐段版用原纸张大小的纵向单栏，按阅读顺序重新分页。跨栏、跨页的文字先接完整。图表通常只保留一份，配双语题注和图内译文，密集的图示可补局部标注。独立公式和实验数据无需重复。
 
 ## 安装和使用
 
@@ -31,9 +40,20 @@ python3 "$skill/scripts/run.py" doctor
 
 最后一条 `doctor` 命令是可选自检。看到 `Font check passed` 即表示依赖与样例字形可用。之后在论文项目里新建 Codex 会话，直接输入下面的请求。
 
-> $paper-layout-zh 把 paper.pdf 译成中文，保留原论文排版、公式和图表位置，逐页检查译本，保留英文原件。
+> $paper-layout-zh 帮我翻译 paper.pdf。
 
-> $paper-layout-zh 只翻译第 1–6 页，其余页原样保留。
+第一次没有指定版式时，技能会询问你常用的阅读方式。可以回复“② 和 ④”，以后直接说“翻译这篇论文”就能收到左右和逐段两份 PDF。也可以首次就指定本次版式。临时选择不更改长期默认。
+
+### 常用指令
+
+- “以后默认给我中文原版式和逐段对照。”保存两项长期偏好。
+- “只要中英对照。”从已存偏好中选出所有双语版式。若未设置双语偏好，再询问你想要哪几种。
+- “这次只要逐句对照。”只为本次生成一种版式。
+- “这次再加左右对照。”在默认组合上增加一种。
+- “只翻译第 1–6 页，其余页原样保留。”多篇论文也可以沿用同一组偏好。
+- “查看我的翻译偏好。”或“重置翻译偏好。”可单独管理设置。
+
+个人偏好只保存在本机的 `$CODEX_HOME/paper-layout-zh/preferences.json`，未设置时位于 `~/.codex/paper-layout-zh/preferences.json`。设置与技能仓库分开，更新代码时保留。
 
 ## 跨平台运行
 
@@ -48,6 +68,8 @@ python3 "$skill/scripts/run.py" doctor
 
 ```text
 python scripts/run.py doctor
+python scripts/run.py prefs show
+python scripts/run.py prefs resolve --bilingual
 python scripts/run.py inspect original.pdf --pages 1,3-5 --render source --grid 25 --json blocks.json
 python scripts/run.py render layout.py
 python scripts/run.py verify original.pdf candidate.pdf --protect protect.json --json audit.json
@@ -55,7 +77,15 @@ python scripts/run.py verify original.pdf candidate.pdf --protect protect.json -
 
 `layout.py` 是针对当前论文编写的区域映射脚本，会执行 Python 代码。只运行可信脚本。`protect.json` 是可选的保护区列表。请参考[排版示例](references/typesetting.md)。仅运行安装命令不会翻译论文。
 
-[GitHub Actions](https://github.com/Shyizi3694/paper-layout-zh/actions/workflows/platforms.yml) 在 Windows、macOS（Apple Silicon 和 Intel）和 Ubuntu 上执行测试。每个任务从空环境开始，分别在自动选字和强制备用字体模式下生成并核对合成论文。测试涵盖中文路径、数学符号、字体嵌入、跨行引文、图表和公式保护、旋转裁剪页与原件保护。仓库不包含用户论文。
+准备好已核对的原位稿和双语记录后，可一次排出所选版本。下例由 Codex 在论文工作目录完成，日常使用只需描述阅读需求。
+
+```text
+python scripts/run.py editions original.pdf --layout candidate.pdf --content content.json --modes parallel paragraph
+```
+
+参阅[版式偏好与成品校验](references/editions.md)、[左右拼版](references/parallel.md)、[逐句和逐段的双语记录](references/reflow.md)。只生成左右版无需逐句标注，只生成纵向版无需中文原位稿。
+
+[GitHub Actions](https://github.com/Shyizi3694/paper-layout-zh/actions/workflows/platforms.yml) 在 Windows、macOS（Apple Silicon 和 Intel）和 Ubuntu 上执行测试。每个任务从空环境开始，分别在自动选字和强制备用字体模式下生成并核对合成论文。测试涵盖多版组合、偏好管理、打印缩放、双语顺序、跨页段落、中文路径、数学符号、字体嵌入、图表和公式保护、旋转裁剪页与原件保护。仓库不包含用户论文。
 
 ## 常见问题
 

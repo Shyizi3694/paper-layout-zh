@@ -11,7 +11,12 @@ import sys
 
 SCRIPTS = Path(__file__).resolve().parent
 REQUIREMENTS = SCRIPTS / "requirements.txt"
-TOOLS = {"doctor": "fonts.py", "inspect": "inspect_pages.py", "verify": "verify_layout.py"}
+TOOLS = {
+    "doctor": "fonts.py",
+    "inspect": "inspect_pages.py",
+    "verify": "verify_layout.py",
+    "editions": "editions.py",
+}
 
 # Probe the target interpreter, not the interpreter that launched this script.
 PROBE = """
@@ -122,13 +127,17 @@ def main():
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("command", choices=[*TOOLS, "render"])
+    cli.add_argument("command", choices=[*TOOLS, "render", "prefs"])
     cli.add_argument(
         "args", nargs=argparse.REMAINDER, help="Tool options, or layout.py [args] for render"
     )
     opts = cli.parse_args()
     if sys.version_info < (3, 10):
         cli.error("Run with Python 3.10 or later.")
+    if opts.command == "prefs":
+        from preferences import cli as preferences_cli
+
+        return preferences_cli(opts.args)
     if opts.command == "render":
         if not opts.args:
             cli.error("render requires the path to your layout.py")
@@ -155,7 +164,9 @@ def main():
             os.pathsep + env["PYTHONPATH"] if env.get("PYTHONPATH") else ""
         )
         launch = ["-c", RENDER] if opts.command == "render" else []
-        return subprocess.call([python, "-B", "-X", "utf8", *launch, target, *opts.args], env=env)
+        return subprocess.call(
+            [python, "-B", "-X", "utf8", *launch, target, *opts.args], env=env
+        )
     except subprocess.CalledProcessError as exc:
         print(
             f"Environment setup failed for {home}. Check Python, venv and package access.",

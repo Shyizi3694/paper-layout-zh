@@ -1,4 +1,4 @@
 interface:
-  display_name: "论文原版式中译"
-  short_description: "把英文论文原位翻译成中文 PDF，保留分栏、公式、图表并检查排版"
-  default_prompt: "用 $paper-layout-zh 把这篇英文论文译成中文 PDF，保留原论文排版、公式和图表位置，逐页检查成品。"
+  display_name: "论文中译与中英对照"
+  short_description: "原版式中译、左右对照、逐句或逐段对照，可多选并记住阅读偏好"
+  default_prompt: "用 $paper-layout-zh 按我的阅读偏好翻译这篇英文论文，保留原件并逐页检查生成的 PDF。"

@@ -13,8 +13,10 @@ from reportlab.lib.colors import HexColor
 
 if __package__:
     from .fonts import glyph, register_fonts as _register_fonts, synthetic_bold
+    from .inspect_pages import file_digest
 else:
     from fonts import glyph, register_fonts as _register_fonts, synthetic_bold
+    from inspect_pages import file_digest
 
 
 badstart = "。！？：，；、…’”」』】）》〉〕）.,!?：:+%)]}⟩·"
@@ -462,6 +464,7 @@ class Paper:
         self.overwrite = overwrite
         self.title = title
         self._check_targets()
+        self.source_digest = file_digest(self.path)
         self.pages = read_draft(self.draft) if draft else {}
         self.src = fitz.open(self.path)
         if not self.src.is_pdf or self.src.needs_pass:
@@ -589,6 +592,8 @@ class Paper:
 
     def save(self):
         self._check_targets()
+        if file_digest(self.path) != self.source_digest:
+            raise ValueError("Source PDF changed while preparing the layout")
         pages = sorted(n for n, p in self.pg.items() if p.items)
         if not pages:
             raise ValueError("No edits scheduled. Add regions with paper[n].box(...).")
@@ -612,6 +617,9 @@ class Paper:
                     doc.set_toc(sorted(self.toc, key=lambda a: a[2]))
                 if self.title:
                     doc.set_metadata({**doc.metadata, "title": self.title})
+                # Bind reusable layouts to this source without exposing its local path.
+                doc.xref_set_key(doc.pdf_catalog(), "PaperLayoutSourceSHA256",
+                                 fitz.get_pdf_str(self.source_digest))
                 self.output.parent.mkdir(parents=True, exist_ok=True)
                 with tempfile.TemporaryDirectory(dir=self.output.parent) as temp:
                     pdf = Path(temp) / "assembled.pdf"

@@ -15,6 +15,11 @@ from pathlib import Path
 
 import pymupdf as fitz
 
+if __package__:
+    from .inspect_pages import file_digest
+else:
+    from inspect_pages import file_digest
+
 HAN = re.compile(r"[\u3400-\u9fff\uf900-\ufaff\U00020000-\U000323af]")
 WORD = re.compile(r"\b[A-Za-z]{2,}\b")
 DECIMAL = re.compile(r"(?<![\d.])[+\-−]?(?:\d+\.\d+|\.\d+)")
@@ -117,10 +122,15 @@ def geometry(page):
 
 def verify(src, dst, manifest=None):
     result = {"original": str(src), "translated": str(dst), "errors": [], "warnings": [],
+              "source_sha256": file_digest(src), "layout_sha256": file_digest(dst),
               "pages": [], "protected": []}
     with fitz.open(src) as d, fitz.open(dst) as z:
         if not all(doc.is_pdf and not doc.needs_pass and len(doc) for doc in (d, z)):
             raise ValueError("Both inputs must be readable, non-empty, unlocked PDFs")
+        kind, fingerprint = z.xref_get_key(z.pdf_catalog(), "PaperLayoutSourceSHA256")
+        result["source_bound"] = kind == "string" and fingerprint == result["source_sha256"]
+        if kind != "null" and not result["source_bound"]:
+            result["errors"].append({"code": "wrong_source"})
         zones = load_zones(manifest, d)
         result["page_counts"] = [len(d), len(z)]
         if len(d) != len(z):

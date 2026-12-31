@@ -1,5 +1,6 @@
 """Locate PDF text and image regions, match a numbered draft, and render unrotated pages."""
 import argparse
+import hashlib
 import json
 import math
 import re
@@ -7,6 +8,14 @@ import sys
 from pathlib import Path
 
 import pymupdf as fitz
+
+
+def file_digest(path):
+    digest = hashlib.sha256()
+    with Path(path).open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
+            digest.update(chunk)
+    return digest.hexdigest()
 
 
 def page_numbers(spec, count):
@@ -156,6 +165,7 @@ def run(args):
                     add_grid(page, args.grid)
                     page.get_pixmap(dpi=args.dpi).save(str(paths[1]))
         if args.json:
+            report["source_sha256"] = file_digest(args.input)
             args.json.parent.mkdir(parents=True, exist_ok=True)
             with args.json.open("w", encoding="utf-8") as out:
                 json.dump(report, out, ensure_ascii=False, indent=2, allow_nan=False)
