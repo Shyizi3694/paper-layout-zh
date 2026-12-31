@@ -1,0 +1,59 @@
+name: Cross-platform PDF tests
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  pdf:
+    name: ${{ matrix.os }} / Python ${{ matrix.python }}
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            python: '3.11'
+          - os: macos-latest
+            python: '3.12'
+          - os: macos-15-intel
+            python: '3.11'
+          - os: ubuntu-latest
+            python: '3.10'
+          - os: ubuntu-latest
+            python: '3.13'
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+      PAPER_ZH_VENV: ${{ github.workspace }}/.venv
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Bootstrap from a clean checkout
+        run: |
+          python -c "import platform; print(platform.platform(), platform.machine())"
+          python scripts/run.py doctor
+      - name: Test native discovery and bundled fonts without pip access
+        shell: bash
+        env:
+          PIP_NO_INDEX: '1'
+        run: |
+          set -eu
+          py=.venv/bin/python
+          if [ "$RUNNER_OS" = "Windows" ]; then py=.venv/Scripts/python.exe; fi
+          "$py" -m pip check
+          for mode in auto bundled; do
+            export PAPER_ZH_FONT_MODE="$mode"
+            python scripts/run.py doctor
+            "$py" -m unittest discover -s tests -v
+          done
+          git diff --exit-code

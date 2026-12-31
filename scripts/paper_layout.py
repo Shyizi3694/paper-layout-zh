@@ -3,72 +3,18 @@
 import io
 import json
 import math
-import os
 import re
 import tempfile
 import unicodedata
-from functools import lru_cache
 from pathlib import Path
 import pymupdf as fitz
-from reportlab.pdfbase import pdfmetrics as fm
-from reportlab.pdfbase.ttfonts import TTFont
 from reportlab.pdfgen import canvas
 from reportlab.lib.colors import HexColor
 
-# TTC indices are zero-based. The font faces are subset-embedded, not OS aliases.
-_DEFAULTS = {
-    "zh": ("simsun.ttc", 0),
-    "zhb": ("simhei.ttf", 0),
-    "latin": ("times.ttf", 0),
-    "latinb": ("timesbd.ttf", 0),
-    "sans": ("msyh.ttc", 0),
-    "sansb": ("msyhbd.ttc", 0),
-    "cal": ("calibri.ttf", 0),
-    "math": ("cambria.ttc", 1),
-    "sym": ("seguisym.ttf", 0),
-}
-widths = {}
-
-
-def _register_fonts():
-    if widths:
-        return
-    root = Path(
-        os.environ.get(
-            "PAPER_ZH_FONTS", Path(os.environ.get("WINDIR", "C:/Windows")) / "Fonts"
-        )
-    )
-    paths = _DEFAULTS.copy()
-    if os.environ.get("PAPER_ZH_FONT_MAP"):
-        paths.update(
-            json.loads(Path(os.environ["PAPER_ZH_FONT_MAP"]).read_text("utf-8-sig"))
-        )
-    if not (root / paths["zh"][0]).is_file():
-        raise FileNotFoundError(
-            f"Missing Chinese TrueType font: {root / paths['zh'][0]}. Set PAPER_ZH_FONT_MAP or PAPER_ZH_FONTS."
-        )
-    faces = {}
-    for name, (file, index) in paths.items():
-        path = root / file
-        if not path.is_file():
-            continue
-        fm.registerFont(TTFont(name, str(path), subfontIndex=index))
-        faces[name] = fm.getFont(name).face.charWidths
-    widths.update(faces)
-
-
-@lru_cache(None)
-def glyph(c, b, small):
-    n = ord(c)
-    ff = (
-        ("latinb" if b else "latin")
-        if n < 0x2000 or n in (0x2013, 0x2014)
-        else (("sansb" if b else "sans") if small else ("zhb" if b else "zh"))
-    )
-    for f in (ff, "zh", "latin", "sans", "cal", "math", "sym"):
-        if n in widths.get(f, {}):
-            return f, widths[f][n] / 1000
-    raise ValueError("Missing glyph " + c + " " + hex(n))
+if __package__:
+    from .fonts import glyph, register_fonts as _register_fonts, synthetic_bold
+else:
+    from fonts import glyph, register_fonts as _register_fonts, synthetic_bold
 
 
 badstart = "。！？：，；、…’”」』】）》〉〕）.,!?：:+%)]}⟩·"
@@ -249,13 +195,21 @@ def render(
             if chain:
                 f = chain[0][1]
                 sub = f.startswith("sub:")
-                c.setFillColor(HexColor(chain[0][3]))
-                c.setFont(f.removeprefix("sub:"), s * (0.704 if sub else 1.0))
-                c.drawString(
-                    start,
-                    height_pt - yy - (s * 0.144 if sub else 0),
-                    "".join(g[0] for g in chain),
-                )
+                font_name = f.removeprefix("sub:")
+                font_size = s * (0.704 if sub else 1.0)
+                ink = HexColor(chain[0][3])
+                c.setFillColor(ink)
+                c.setFont(font_name, font_size)
+                baseline = height_pt - yy - (s * 0.144 if sub else 0)
+                text = "".join(g[0] for g in chain)
+                if synthetic_bold(font_name):
+                    c.saveState()
+                    c.setStrokeColor(ink)
+                    c.setLineWidth(font_size * 0.025)
+                    c.drawString(start, baseline, text, mode=2)
+                    c.restoreState()
+                else:
+                    c.drawString(start, baseline, text)
 
         for g in r:
             shift = gap if prev and stretch(prev, g) else 0

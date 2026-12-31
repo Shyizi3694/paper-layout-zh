@@ -23,6 +23,7 @@ venv/
 .env
 .env.*
 *.ttf
+!assets/DejaVuSans.ttf
 *.ttc
 *.otf
 .DS_Store
