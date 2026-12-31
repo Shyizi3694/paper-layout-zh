@@ -1,0 +1,31 @@
+# Private papers, working copies and generated reports
+*.pdf
+*.png
+*.jpg
+*.jpeg
+*.json
+*.log
+*.zip
+Papers/
+Chinese/
+Translations/
+work/
+output/
+previews/
+draft.txt
+layout.py
+
+# Local environments, fonts and credentials
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+.env.*
+*.ttf
+*.ttc
+*.otf
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
